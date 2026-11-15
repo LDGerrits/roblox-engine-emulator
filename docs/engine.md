@@ -1406,6 +1406,10 @@ and `IsRunMode` false; `IsEdit` is refused to game scripts, as on a client. It n
   ScriptContext.Error fires for a server's own errors.
 - `--studio false` makes `RunService:IsStudio()` false, as on a live server, so a game takes its live
   branches.
+- `--load-string` turns on ServerScriptService.LoadStringEnabled, which scripts cannot set. With it, a server's
+  `loadstring(source, name)` compiles, as Roblox's documentation of the property says; without it, and always on a
+  client, it gives `nil, "loadstring() is not available"`. The chunk reads the script globals through an
+  environment of its own and is named as Lua 5.1 names it (`source` when `name` is nil); neither is measured in Studio.
 
 A print of exactly `@done` ends `ree run` / `ree record` at the end of that frame.
 

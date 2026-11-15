@@ -553,6 +553,14 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
     }
 
+    // The place file's ServerScriptService.LoadStringEnabled (scripts cannot set it)
+    if options.load_string_enabled {
+        let service = services::get_service(engine, game, "ServerScriptService").map_err(flow_error)?;
+        if let Some(name) = reflection.name_id("LoadStringEnabled") {
+            core::raw_set_silent(&mut engine.state.borrow_mut(), &reflection, service, name, Value::Bool(true));
+        }
+    }
+
     let players = services::get_service(engine, game, "Players").map_err(flow_error)?;
     let mut local_player = None;
     if let Some(player_name) = &options.local_player_name {
@@ -955,9 +963,33 @@ fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
             print.call::<()>(format!("{} 2", prefix.unwrap_or_else(|| "Current identity is".into())))
         })?,
     )?;
+    // loadstring compiles only on a server whose ServerScriptService.LoadStringEnabled is on (Roblox's documentation
+    // of LoadStringEnabled); elsewhere it gives nil and the message, as a playing client does. The chunk reads the
+    // script globals through an environment of its own, and is named as Lua 5.1 names it (the source when no name is
+    // given): neither is measured in Studio.
+    let e = engine.clone();
     shared.raw_set(
         "loadstring",
-        lua.create_function(|_, _: LuaMultiValue| Ok((LuaValue::Nil, "loadstring() is not available")))?,
+        lua.create_function(move |lua, args: LuaMultiValue| {
+            if !load_string_enabled(&e) {
+                return Ok((LuaValue::Nil, Some("loadstring() is not available".to_string())));
+            }
+            let (source, name): (LuaString, Option<String>) = lua.unpack_multi(args)?;
+            let Some(globals) = e.lua.borrow().shared.clone() else {
+                return Ok((LuaValue::Nil, Some("loadstring() is not available".to_string())));
+            };
+            let environment = lua.create_table()?;
+            let metatable = lua.create_table()?;
+            metatable.raw_set("__index", globals)?;
+            environment.set_metatable(Some(metatable))?;
+            let name = name.unwrap_or_else(|| source.to_string_lossy());
+            let chunk = lua.load(source.as_bytes().to_vec()).set_compiler(super::modules::compiler()).set_name(name).set_environment(environment);
+            match chunk.into_function() {
+                Ok(function) => Ok((LuaValue::Function(function), None)),
+                Err(LuaError::SyntaxError { message, .. }) => Ok((LuaValue::Nil, Some(message))),
+                Err(error) => Ok((LuaValue::Nil, Some(error.to_string()))),
+            }
+        })?,
     )?;
     let inert: LuaFunction = exports.get("InertLibrary")?;
     for name in ["DockWidgetPluginGuiInfo", "PluginDrag", "CellId"] {
@@ -1048,6 +1080,17 @@ impl LuaRefs {
 #[allow(dead_code)]
 fn _lock(lua: &Lua, ud: &LuaAnyUserData) -> LuaResult<()> {
     lock_metatable(lua, ud)
+}
+
+/// Whether loadstring compiles: a server run whose ServerScriptService has LoadStringEnabled on.
+fn load_string_enabled(engine: &Engine) -> bool {
+    if !engine.options.server() {
+        return false;
+    }
+    let (Some(service), Some(name)) = (services::find_service(engine, engine.world().game, "ServerScriptService"), engine.reflection.name_id("LoadStringEnabled")) else {
+        return false;
+    };
+    engine.state.borrow().dom.boolean(service, name) == Some(true)
 }
 
 pub fn studio_only(engine: &Engine, id: InstanceId) -> bool {

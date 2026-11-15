@@ -123,6 +123,9 @@ pub struct Options {
     /// The place's Workspace.StreamingTargetRadius when it streams (StreamingEnabled), as its place
     /// file holds it (the project's rur.json `streamingTargetRadius`, or --streaming)
     pub streaming_target_radius: Option<f64>,
+    /// The place's ServerScriptService.LoadStringEnabled, which scripts cannot set (--load-string): a server's
+    /// loadstring compiles when it is on
+    pub load_string_enabled: bool,
     /// The host's checkout: its state dir ([`state_dir`]) holds the caches (manifest bundles, Studio
     /// snapshots), and the default project sits beside it (launch.rs). Hosts set their own. After
     /// [`init_binary`], a standalone binary uses this only for explicitly named input data.
@@ -165,6 +168,7 @@ impl Default for Options {
             verbose: false,
             offline: false,
             streaming_target_radius: None,
+            load_string_enabled: false,
             repo: default_repo(),
             project: None,
             place_prices: cost::PlacePrices::default(),

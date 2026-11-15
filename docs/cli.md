@@ -134,7 +134,8 @@ ree serve --warm --roots "game/shared;game/src" --assets-at ReplicatedStorage.Bu
   `--mount Service/Name=<dir|file>` and `--instance Service/Name=<ClassName>` (repeatable),
   `--snapshot-dir <dir>` / `--snapshot <Service.rbxm>` (Studio exports; in a checkout, its `data/place-content/<Place>/<parent path>/*.rbxm` replaces a hierarchy snapshot's name-and-class placeholders with the stored instances, no flag), `--run-context client|server`, `--player <name>`,
   `--place-id <n>`, `--streaming <radius>` (the place streams: Workspace.StreamingEnabled and its
-  StreamingTargetRadius, as rur.json's `streamingTargetRadius` sets them per root), `--viewport WxH`,
+  StreamingTargetRadius, as rur.json's `streamingTargetRadius` sets them per root), `--load-string`
+  (ServerScriptService.LoadStringEnabled: a server's `loadstring` compiles), `--viewport WxH`,
   `--offline`, `--verbose`. Content naming a local file (`file://<path>`, or a path such as
   `output/x.mesh`, as a game's asset id modules can name a mesh or image until it is uploaded:
   CreateMeshPartAsync, CreateEditableMeshAsync, CreateEditableImageAsync) reads a relative path from the

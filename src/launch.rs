@@ -6,7 +6,7 @@
 //!   [--mount Service/Name=<dir|file>]... [--instance Service/Name=<ClassName>]...
 //!   [--snapshot <file.rbxm>]... [--snapshot-dir <dir>] [--no-snapshots] [--viewport WxH]
 //!   [--scale S] [--camera WxH] [--rotation-clipping enabled|disabled] [--mode edit|play]
-//!   [--run-context client|server] [--player Name] [--place-id N] [--streaming R] [--offline]
+//!   [--run-context client|server] [--player Name] [--place-id N] [--streaming R] [--load-string] [--offline]
 //!   [--verbose] [--repo <dir>]
 //!
 //! The project's Rojo roots are `--roots`; without them there is no project (a run of the
@@ -150,6 +150,7 @@ pub struct Args {
     pub device: Option<String>,
     pub place_id: Option<f64>,
     pub streaming: Option<f64>,
+    pub load_string: bool,
     pub camera: Option<(f64, f64)>,
     pub rotation_clipping: Option<String>,
     pub snapshots: Vec<String>,
@@ -174,6 +175,7 @@ impl Args {
         let number = |text: String| text.parse::<f64>().map_err(|_| format!("{key}: not a number"));
         match key {
             "--offline" => self.offline = true,
+            "--load-string" => self.load_string = true,
             "--verbose" => self.verbose = true,
             "--no-snapshots" => self.no_snapshots = true,
             "--roots" => self.roots = need()?.split(';').filter(|r| !r.is_empty()).map(str::to_string).collect(),
@@ -203,7 +205,7 @@ impl Args {
             "--instance" => self.mounts.push(project::Mount::parse(&need()?, true)?),
             _ => return Ok(None),
         }
-        Ok(Some(if matches!(key, "--offline" | "--verbose" | "--no-snapshots") { 1 } else { 2 }))
+        Ok(Some(if matches!(key, "--offline" | "--load-string" | "--verbose" | "--no-snapshots") { 1 } else { 2 }))
     }
 }
 
@@ -323,6 +325,7 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         repo: repo.clone(),
         project: project_dir,
         streaming_target_radius: args.streaming.or_else(|| project::project_setting(&roots, "streamingTargetRadius").and_then(|v| v.as_f64())),
+        load_string_enabled: args.load_string,
         place_prices,
         clock_probe: None,
         device,
@@ -409,6 +412,8 @@ mod tests {
         assert!(server.options.server() && server.options.local_player_name.is_none() && server.options.studio);
         let live = prepare(&args(&["--mode", "play", "--run-context", "server", "--studio", "false"]), Path::new("C:/somewhere")).unwrap();
         assert!(live.options.server() && !live.options.studio);
+        let load_string = prepare(&args(&["--mode", "play", "--run-context", "server", "--load-string"]), Path::new("C:/somewhere")).unwrap();
+        assert!(load_string.options.load_string_enabled && !server.options.load_string_enabled);
         assert!(parse(&["--studio".to_string(), "no".to_string()]).unwrap_err().contains("true or false"));
         let refused = |words: &[&str]| prepare(&args(words), Path::new("C:/somewhere")).err().unwrap_or_default();
         assert!(refused(&["--run-context", "server"]).contains("needs --mode play"));

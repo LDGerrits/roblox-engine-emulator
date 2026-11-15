@@ -6500,6 +6500,26 @@ fn a_playing_clients_message_out_arrives_after_the_frames_heartbeat() {
 }
 
 #[test]
+fn loadstring_compiles_only_on_a_server_with_load_string_enabled() {
+    let output = |server: bool, load_string_enabled: bool| {
+        let run_context = if server { super::RunContext::Server } else { super::RunContext::Client };
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, load_string_enabled, ..Options::default() });
+        run(&lua, &engine, r#"
+            local Chunk, Message = loadstring("Written = true return game.ClassName, ...")
+            if Chunk then print(Chunk(2)) else print(Chunk, Message) end
+            print(Written)
+            print(select(2, loadstring("return +", "Broken")))
+        "#)
+    };
+    let refused = ["print: nil loadstring() is not available", "print: nil", "print: loadstring() is not available"];
+    assert_eq!(output(false, true), refused, "a client never compiles");
+    assert_eq!(output(true, false), refused, "a server compiles only with LoadStringEnabled");
+    let enabled = output(true, true);
+    assert_eq!(enabled[..2], ["print: DataModel 2", "print: nil"], "{enabled:?}");
+    assert!(enabled[2].starts_with(r#"print: [string "Broken"]:1: "#), "{enabled:?}");
+}
+
+#[test]
 fn log_history_is_ordered_bounded_and_returns_independent_tables() {
     for server in [false, true] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context: if server { super::RunContext::Server } else { super::RunContext::Client }, ..Options::default() });
