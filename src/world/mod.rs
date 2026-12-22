@@ -50,6 +50,7 @@ pub(crate) mod sound_rules;
 pub mod terrain;
 mod terrain_cells;
 mod terrain_colors;
+mod terrain_surface;
 pub mod wireframe;
 
 #[cfg(test)]

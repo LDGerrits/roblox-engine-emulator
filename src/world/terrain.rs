@@ -1,6 +1,7 @@
 //! Terrain voxels (R_ENGINE_TERRAIN_VOXELS): the Workspace's Terrain as a sparse grid of 4-stud cells, each a material and an
 //! occupancy, written by `FillBlock`, `FillBall`, `FillWedge`, `FillRegion`, `WriteVoxels` and an explosion's crater, read by
-//! `ReadVoxels` and counted by `CountCells`. Nothing collides with it yet: the cells are data only.
+//! `ReadVoxels` and counted by `CountCells`. What moves stands on its surface
+//! (world/physics/terrain.rs); no query meets it yet.
 //!
 //! Every rule below gives the cells unmodified Studio 0.751 reads back one by one with ReadVoxels, in five scenes of documented
 //! terrain calls recorded on a server, two sessions alike each (eng-api-2/studio-terrain-voxels: studio_terrain_voxels_fillblock,
@@ -90,7 +91,7 @@ impl Cell {
 }
 
 /// Cells along a chunk's side
-const CHUNK: i32 = 16;
+pub(super) const CHUNK: i32 = 16;
 const CHUNK_CELLS: usize = (CHUNK * CHUNK * CHUNK) as usize;
 
 /// A chunk's cells, shared with the copies a loopback server sent until one side writes ([`Changes`])
@@ -246,6 +247,33 @@ impl Voxels {
         if chunk.filled == 0 {
             self.chunks.remove(&key);
             self.gone.insert(key, self.version);
+        }
+    }
+
+    /// A number that moves when a cell of the 27 chunks around `chunk` does: what the surface of its cells follows from. None when
+    /// the chunk has no cell, so no surface
+    pub(super) fn surroundings(&self, chunk: IVec3) -> Option<u64> {
+        self.chunks.get(&chunk)?;
+        let version = |at: IVec3| self.chunks.get(&at).map(|chunk| chunk.version).or_else(|| self.gone.get(&at).copied()).unwrap_or(0);
+        (0..27).map(|i| version(chunk + IVec3::new(i / 9, i / 3 % 3, i % 3) - 1)).max()
+    }
+
+    /// The chunks with a cell from `lo` up to and including `hi`, however large that box is
+    pub(super) fn chunks_within(&self, lo: IVec3, hi: IVec3, mut visit: impl FnMut(IVec3)) {
+        let size = hi.as_dvec3() - lo.as_dvec3() + 1.0;
+        if size.element_product() > self.chunks.len() as f64 {
+            self.chunks.keys().filter(|at| at.cmpge(lo).all() && at.cmple(hi).all()).for_each(|&at| visit(at));
+            return;
+        }
+        for x in lo.x..=hi.x {
+            for y in lo.y..=hi.y {
+                for z in lo.z..=hi.z {
+                    let at = IVec3::new(x, y, z);
+                    if self.chunks.contains_key(&at) {
+                        visit(at);
+                    }
+                }
+            }
         }
     }
 

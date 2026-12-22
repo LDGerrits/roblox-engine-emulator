@@ -1834,5 +1834,59 @@
 			"line": "SerializationService | nil | nil | nil | nil | err SerializationService is not a valid member of DataModel \"<game>\"",
 			"why": "a 0.747 headless capture: r-engine starts a Studio run with the services a Studio 0.751 play test starts with, by its class's name, and without DataStoreService (a client), MemoryStoreService and MessagingService (starting_tree, recorded alone in two fresh play tests of each side). The Studio harness refuses this probe (InsertService), so it has no newer recording"
 		}
+	],
+	"studio_terrain_surface": [
+		{
+			"line": "flat ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "lone ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "step ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "wedge ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "border ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "water ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "from inside the water ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "from below ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "sphere",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "block ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "included ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "FindPartOnRay ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		},
+		{
+			"line": "blob ",
+			"why": "a ray or a shape cast meets no Terrain in r-engine yet; parts and characters stand on this surface (world/physics/terrain.rs)"
+		}
 	]
 }

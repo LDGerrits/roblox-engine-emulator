@@ -2658,6 +2658,42 @@ fn humanoid_touched_names_the_outside_part_and_the_limb() {
 }
 
 #[test]
+fn a_character_walks_over_the_terrains_hills_and_reads_their_material() {
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, r#"
+            local V, M = Vector3.new, Enum.Material
+            local function height(x, z) return 4 * math.sin(x / 17) + 4 * math.cos(z / 13) - 4 end
+            local materials, occupancies = {}, {}
+            for x = 1, 32 do
+                materials[x], occupancies[x] = {}, {}
+                for y = 1, 8 do
+                    materials[x][y], occupancies[x][y] = {}, {}
+                    for z = 1, 32 do
+                        -- the ground over a cell lies 2 studs above what the cell holds
+                        local filled = math.clamp((height(x * 4 - 66, z * 4 - 66) + 26) / 4 - y + 1, 0, 1)
+                        occupancies[x][y][z], materials[x][y][z] = filled, if filled > 0 then M.Sand else M.Air
+                    end
+                end
+            end
+            workspace.Terrain:WriteVoxels(Region3.new(V(-64, -28, -64), V(64, 4, 64)), 4, materials, occupancies)
+            floor:Destroy()
+            frames(90)
+            for _, way in { Vector3.xAxis, Vector3.zAxis, -Vector3.xAxis } do
+                h:Move(way)
+                local from = root.Position
+                for _ = 1, 120 do
+                    frames(1)
+                    local over = root.Position.Y - height(root.Position.X, root.Position.Z)
+                    assert(math.abs(over - 3) < 1, "the root is " .. over .. " over the ground at " .. tostring(root.Position))
+                end
+                assert(((root.Position - from) * V(1, 0, 1)).Magnitude > 28, "walked " .. tostring(root.Position - from))
+                assert(h.FloorMaterial == M.Sand and h:GetState() == Enum.HumanoidStateType.Running, h.FloorMaterial.Name .. " " .. h:GetState().Name)
+            end
+        "#);
+    }
+}
+
+#[test]
 fn a_character_stays_on_the_ground_when_a_part_is_joined_to_the_terrain() {
     for context in [RunContext::Server, RunContext::Client] {
         check(context, r#"

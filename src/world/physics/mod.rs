@@ -22,6 +22,7 @@ mod solver;
 mod fallen;
 mod stiffness;
 pub(crate) mod summaries;
+mod terrain;
 
 use std::rc::Rc;
 use std::time::Instant;
@@ -211,6 +212,8 @@ pub(crate) struct Physics {
     other_solver: bool,
     controllers: Option<controllers::Shared>,
     winches: Option<constraints::Winches>,
+    /// The Terrain's surface near what moves (terrain.rs)
+    terrain: terrain::Ground,
     timings: Option<Vec<StepTiming>>,
 }
 
@@ -269,7 +272,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::part_sensor:
         sources: rows::Sources::default(), foci: Vec::new(), spheres: Vec::new(),
         fallen: fallen::FallenParts::new(r),
         mass_parts: Vec::new(), timings: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_PHYSICS_TIMING).filter(|v| v == "1").map(|_| Vec::with_capacity(1024)),
-        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None, winches: None,
+        legacy_welded_mass: crate::env_track::var_os(crate::env_track::Key::R_ENGINE_LEGACY_WELDED_MASS).is_none_or(|v| v != "0"), other_solver: false, controllers: None, winches: None, terrain: terrain::Ground::new(r),
     }));
 
     engine.state.borrow_mut().joints.physics_links = Some(Vec::new());
@@ -525,7 +528,7 @@ impl Physics {
     /// fixed) included (automatic ownership by distance, world/ownership.rs).
     pub(crate) fn assembly_roots(&self, world: InstanceId) -> impl Iterator<Item = (InstanceId, Vec3)> + '_ {
         let bodies = &self.bodies;
-        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world).map(|(id, m)| (m.root, bodies.pos[id]))
+        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world && bodies.find(m.root).is_some()).map(|(id, m)| (m.root, bodies.pos[id]))
     }
 
     pub(crate) fn ownership_changed(&mut self, root: InstanceId) {
@@ -2023,15 +2026,16 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     let links = state.joints.physics_links.as_ref().is_some_and(|ends| !ends.is_empty());
     let Some(scene) = &state.physics else { return (true, false) };
     let fixed = scene.clock.first_slots.is_none() && scene.clock.measured_birth.is_some() && scene.fixed(&state, engine.world().workspace);
+    let ground = scene.terrain.changed(&state.terrain);
     let scene = state.physics.as_mut().expect("installed physics state");
     let schedule = scene.clock.increment(delta, fixed);
     let topology = scene.dirty || !scene.candidates.items.is_empty() || !scene.reanchored.items.is_empty() || links;
-    if !topology && !scene.has_work() { return (true, false); }
+    if !topology && !ground && !scene.has_work() { return (true, false); }
     let Some(setup) = state.gravity.setup.clone() else { return (true, false) };
     // Property hooks from the single write-back see no scene to dirty or wake.
     let mut scene = state.physics.take().expect("installed physics state");
     if topology { scene.collect_topology(engine, &mut state); }
-    let skipped = !scene.has_work();
+    let skipped = !ground && !scene.has_work();
     if !skipped {
         // Sources::notify consumes the rest/wake notices before the first
         // emission and again before each staged tick. Any change to the
@@ -2068,6 +2072,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
                 if let Some(bounds) = shapes.iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join) { scene.placed.push(bounds); }
             }
         }
+        let edits = if scene.update_terrain(engine, &state, &setup, delta as f32) { SceneEdits::Other } else { edits };
         scene.resolve_endpoints(engine, &mut state);
         if schedule.count > 0 {
             if !scene.conveyors.items.is_empty() { scene.keep_conveyor_motion(engine, &mut state, &setup); }

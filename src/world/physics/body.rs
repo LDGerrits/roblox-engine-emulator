@@ -81,6 +81,14 @@ pub(super) enum FloorGeometry {
     /// One member represents the whole part for rays, including all of its sharp hulls.
     Mesh(Box<MeshFloor>),
     OtherMeshPiece,
+    /// A piece of the Terrain's surface, with its cell's material (the Terrain's own Material says nothing of its cells).
+    Terrain(crate::reflection::EnumItemId),
+}
+
+impl FloorGeometry {
+    pub fn material(&self) -> Option<crate::reflection::EnumItemId> {
+        if let Self::Terrain(material) = self { Some(*material) } else { None }
+    }
 }
 
 pub(super) struct MeshFloor {

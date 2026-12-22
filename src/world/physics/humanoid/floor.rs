@@ -130,7 +130,7 @@ impl Footprint {
                         }
                         flat = Some(Surface { body: piece.body, part: piece.part, point, height: point.y, normal: Vec3::Y,
                             friction: walking_friction(piece.material),
-                            material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                            material: sensor.material(step.state, piece) });
                     }
                     return;
                 }
@@ -148,7 +148,7 @@ impl Footprint {
                     && tread.is_none_or(|s| s.height < point.y) {
                     tread = Some(Surface { body: piece.body, part: piece.part, point, height: point.y, normal,
                         friction: walking_friction(piece.material),
-                        material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                        material: sensor.material(step.state, piece) });
                 }
             }
             for ((hit, hit_level), (rx, rz)) in hits.iter_mut().zip(hit_levels.iter_mut()).zip(SAMPLES) {
@@ -165,7 +165,7 @@ impl Footprint {
                 let height = point.y + normal.dot(offset) / normal.y;
                 *hit = Some(Surface { body: piece.body, part: piece.part, point, height, normal,
                     friction: walking_friction(piece.material),
-                    material: step.state.dom.raw_get(piece.part, sensor.material_name).and_then(crate::value::Value::as_enum) });
+                    material: sensor.material(step.state, piece) });
             }
         });
         // On the 75-degree approach both native takes kept Concrete through the
@@ -254,6 +254,10 @@ pub(super) fn walking_friction(floor: Material) -> f32 {
 }
 
 impl Sensor {
+    fn material(&self, state: &State, piece: &Collider) -> Option<EnumItemId> {
+        piece.floor_geometry.material().or_else(|| state.dom.raw_get(piece.part, self.material_name).and_then(crate::value::Value::as_enum))
+    }
+
     pub fn allows(&self, piece: &super::super::rows::Collider) -> bool {
         // PhysicsService updates both sides of every group pair. The floor's
         // current mask also covers registry changes made during PreSimulation.
@@ -269,7 +273,7 @@ enum FloorRay<'a> {
 impl<'a> FloorRay<'a> {
     fn for_piece(step: &Step<'_>, piece: &'a Collider) -> Option<(Pose, Self)> {
         match &piece.floor_geometry {
-            FloorGeometry::Collider => Some((piece.pose, Self::Primitive(&piece.shape))),
+            FloorGeometry::Collider | FloorGeometry::Terrain(_) => Some((piece.pose, Self::Primitive(&piece.shape))),
             FloorGeometry::OtherMeshPiece => None,
             FloorGeometry::Mesh(mesh) => {
                 // In humanoid-mesh-floor both rigs stood on the sharp sheet, 15 studs above

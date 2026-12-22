@@ -828,6 +828,11 @@ pub(super) fn physical_properties(state: &State, setup: &Setup, part: InstanceId
     item.and_then(|id| setup.materials.get(&id).copied()).unwrap_or(crate::derived::MATERIAL_PHYSICAL_PROPERTIES[0].1)
 }
 
+/// What PhysicalProperties.new(material) gives, for a terrain cell of that material
+pub(super) fn material_properties(setup: &Setup, material: EnumItemId) -> [f32; 6] {
+    setup.materials.get(&material).copied().unwrap_or(crate::derived::MATERIAL_PHYSICAL_PROPERTIES[0].1)
+}
+
 /// The smallest extent a primitive part's mass properties count along each axis: "Size dimensions below 0.05 will be
 /// physically simulated as if the part's dimensions are 0.05, while visual rendering preserves the actual size" (BasePart.Size's
 /// reference page). So a Block, Ball, Cylinder, WedgePart or CornerWedgePart 0.001 to 0.02 studs thick, on one axis or all
